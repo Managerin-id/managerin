@@ -1,10 +1,11 @@
-# [Project name]
+# Managerin
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An all-in-one musician management web app for gigging session players and band members. Manage your career, bands, calendars, gigs, and song library — all in one dark-themed, mobile-first interface.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/managerin run dev` — run the frontend (port assigned by workflow)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
@@ -14,6 +15,7 @@ _Replace the heading above with the project's name, and this line with one sente
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Frontend: React + Vite, TailwindCSS, Framer Motion, wouter (routing)
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
@@ -22,15 +24,27 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — Single source of truth for all API contracts
+- `lib/db/src/schema/` — Drizzle DB schemas (profiles, bands, gigs, songs, setlists, etc.)
+- `artifacts/api-server/src/routes/` — Express route handlers
+- `artifacts/managerin/src/` — React frontend (pages, components, hooks)
+
+## Features
+
+1. **Career Dashboard** — Upcoming gigs count, active bands, song library stats, next gig card, recent activity feed
+2. **Backstage Mode** (`/backstage/:bandId`) — Band hub with tabs: Events, Setlists, Roster, Activity Log
+3. **Three-type Calendar** (`/calendar`) — Color-coded month view: Gigs (amber), Band Events (teal), Private blocks (purple)
+4. **System Gigs** (`/gigs`) — Job vacancy board with escrow indicators, apply-for-gig flow
+5. **Song Library** (`/songs`) — Searchable/filterable library with inline chord notation viewer (`[Am]` syntax)
+6. **Chord/Lyric Viewer** (`/songs/:id`) — Stage-ready display with chords rendered above lyrics, adjustable text size
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
+- OpenAPI-first: all API contracts defined in `lib/api-spec/openapi.yaml`, codegen produces React Query hooks and Zod schemas
+- Single profile model (no auth): app assumes one musician per instance, profile auto-created on first request
+- Band-scoped operations: nested routes (members, events, setlists) enforce `bandId` ownership checks to prevent cross-band mutations
+- Dashboard `nextGig` is nullable (no upcoming gigs is valid empty state)
+- Calendar upper-bound filtering enforced in-app after DB query
 
 ## User preferences
 
@@ -38,7 +52,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- After any OpenAPI spec change, run codegen before building frontend or server
+- The `DashboardSummary.nextGig` field is nullable — always check before rendering
+- Band seeding may produce duplicate rows if seed script runs twice; clean with `DELETE FROM bands`
+- Calendar `/calendar/all` month param format: `"YYYY-MM"` (e.g. `"2025-07"`)
 
 ## Pointers
 

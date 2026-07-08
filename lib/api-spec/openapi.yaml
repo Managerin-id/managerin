@@ -3,20 +3,34 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Managerin - All-in-one musician management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: profile
+    description: Musician profile and availability
+  - name: bands
+    description: Band/group hub (Backstage Mode)
+  - name: gigs
+    description: System gigs (job vacancies)
+  - name: calendar
+    description: Private calendar
+  - name: songs
+    description: Private song library
+  - name: setlists
+    description: Band setlists
+  - name: activity
+    description: Band activity log
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +38,849 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Profile ────────────────────────────────────────────────────────────────
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get the current musician profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update musician profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
+  /profile/availability:
+    get:
+      operationId: getAvailability
+      tags: [profile]
+      summary: Get availability slots
+      responses:
+        "200":
+          description: Availability slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AvailabilitySlot"
+    post:
+      operationId: createAvailabilitySlot
+      tags: [profile]
+      summary: Create availability slot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilitySlotInput"
+      responses:
+        "201":
+          description: Created slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilitySlot"
+
+  /profile/availability/{slotId}:
+    delete:
+      operationId: deleteAvailabilitySlot
+      tags: [profile]
+      summary: Delete an availability slot
+      parameters:
+        - in: path
+          name: slotId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /profile/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [profile]
+      summary: Get personal dashboard summary (upcoming gigs, bands, stats)
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  # ─── Bands ──────────────────────────────────────────────────────────────────
+  /bands:
+    get:
+      operationId: getBands
+      tags: [bands]
+      summary: List all bands the musician belongs to
+      responses:
+        "200":
+          description: Bands list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Band"
+    post:
+      operationId: createBand
+      tags: [bands]
+      summary: Create a new band
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BandInput"
+      responses:
+        "201":
+          description: Created band
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Band"
+
+  /bands/{bandId}:
+    get:
+      operationId: getBand
+      tags: [bands]
+      summary: Get band details
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Band
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Band"
+    patch:
+      operationId: updateBand
+      tags: [bands]
+      summary: Update band details
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BandUpdate"
+      responses:
+        "200":
+          description: Updated band
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Band"
+    delete:
+      operationId: deleteBand
+      tags: [bands]
+      summary: Delete a band
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /bands/{bandId}/members:
+    get:
+      operationId: getBandMembers
+      tags: [bands]
+      summary: List band members
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Members list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BandMember"
+    post:
+      operationId: addBandMember
+      tags: [bands]
+      summary: Add a member to the band
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BandMemberInput"
+      responses:
+        "201":
+          description: Added member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandMember"
+
+  /bands/{bandId}/members/{memberId}:
+    delete:
+      operationId: removeBandMember
+      tags: [bands]
+      summary: Remove a member from the band
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  /bands/{bandId}/events:
+    get:
+      operationId: getBandEvents
+      tags: [bands]
+      summary: Get shared band calendar events
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Band events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BandEvent"
+    post:
+      operationId: createBandEvent
+      tags: [bands]
+      summary: Create a band calendar event
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BandEventInput"
+      responses:
+        "201":
+          description: Created event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandEvent"
+
+  /bands/{bandId}/events/{eventId}:
+    patch:
+      operationId: updateBandEvent
+      tags: [bands]
+      summary: Update a band calendar event
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BandEventUpdate"
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BandEvent"
+    delete:
+      operationId: deleteBandEvent
+      tags: [bands]
+      summary: Delete a band event
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /bands/{bandId}/activity:
+    get:
+      operationId: getBandActivity
+      tags: [activity]
+      summary: Get band activity log with real-time timestamps
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityLog"
+
+  # ─── Setlists ────────────────────────────────────────────────────────────────
+  /bands/{bandId}/setlists:
+    get:
+      operationId: getSetlists
+      tags: [setlists]
+      summary: List setlists for a band
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Setlists
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Setlist"
+    post:
+      operationId: createSetlist
+      tags: [setlists]
+      summary: Create a new setlist
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetlistInput"
+      responses:
+        "201":
+          description: Created setlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setlist"
+
+  /bands/{bandId}/setlists/{setlistId}:
+    get:
+      operationId: getSetlist
+      tags: [setlists]
+      summary: Get a setlist with songs
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: setlistId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Setlist with songs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetlistDetail"
+    patch:
+      operationId: updateSetlist
+      tags: [setlists]
+      summary: Update a setlist
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: setlistId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetlistUpdate"
+      responses:
+        "200":
+          description: Updated setlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Setlist"
+    delete:
+      operationId: deleteSetlist
+      tags: [setlists]
+      summary: Delete a setlist
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: setlistId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /bands/{bandId}/setlists/{setlistId}/songs:
+    post:
+      operationId: addSongToSetlist
+      tags: [setlists]
+      summary: Add a song to a setlist
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: setlistId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetlistSongInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetlistSong"
+
+  /bands/{bandId}/setlists/{setlistId}/songs/{songId}:
+    delete:
+      operationId: removeSongFromSetlist
+      tags: [setlists]
+      summary: Remove a song from a setlist
+      parameters:
+        - in: path
+          name: bandId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: setlistId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: songId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  # ─── System Gigs ────────────────────────────────────────────────────────────
+  /gigs:
+    get:
+      operationId: getGigs
+      tags: [gigs]
+      summary: List all system gigs (job vacancies)
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [open, applied, confirmed, completed, cancelled]
+        - in: query
+          name: type
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Gigs list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Gig"
+    post:
+      operationId: createGig
+      tags: [gigs]
+      summary: Post a new gig vacancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GigInput"
+      responses:
+        "201":
+          description: Created gig
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gig"
+
+  /gigs/{gigId}:
+    get:
+      operationId: getGig
+      tags: [gigs]
+      summary: Get gig details
+      parameters:
+        - in: path
+          name: gigId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Gig
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gig"
+    patch:
+      operationId: updateGig
+      tags: [gigs]
+      summary: Update a gig
+      parameters:
+        - in: path
+          name: gigId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GigUpdate"
+      responses:
+        "200":
+          description: Updated gig
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gig"
+    delete:
+      operationId: deleteGig
+      tags: [gigs]
+      summary: Delete a gig
+      parameters:
+        - in: path
+          name: gigId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /gigs/{gigId}/apply:
+    post:
+      operationId: applyForGig
+      tags: [gigs]
+      summary: Apply for a gig
+      parameters:
+        - in: path
+          name: gigId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GigApplicationInput"
+      responses:
+        "201":
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GigApplication"
+
+  # ─── Private Calendar ───────────────────────────────────────────────────────
+  /calendar/private:
+    get:
+      operationId: getPrivateEvents
+      tags: [calendar]
+      summary: List private calendar events
+      responses:
+        "200":
+          description: Private events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrivateEvent"
+    post:
+      operationId: createPrivateEvent
+      tags: [calendar]
+      summary: Create a private calendar event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivateEventInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateEvent"
+
+  /calendar/private/{eventId}:
+    patch:
+      operationId: updatePrivateEvent
+      tags: [calendar]
+      summary: Update a private calendar event
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrivateEventUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivateEvent"
+    delete:
+      operationId: deletePrivateEvent
+      tags: [calendar]
+      summary: Delete a private calendar event
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /calendar/all:
+    get:
+      operationId: getAllCalendarEvents
+      tags: [calendar]
+      summary: Get all calendar events merged (gigs, band events, private) for a month view
+      parameters:
+        - in: query
+          name: month
+          schema:
+            type: string
+            description: "ISO month string e.g. 2025-07"
+        - in: query
+          name: bandId
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Merged calendar
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalendarEventItem"
+
+  # ─── Private Song Library ───────────────────────────────────────────────────
+  /songs:
+    get:
+      operationId: getSongs
+      tags: [songs]
+      summary: List all songs in the private library
+      parameters:
+        - in: query
+          name: query
+          schema:
+            type: string
+        - in: query
+          name: key
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Songs list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Song"
+    post:
+      operationId: createSong
+      tags: [songs]
+      summary: Add a song to the library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SongInput"
+      responses:
+        "201":
+          description: Created song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+
+  /songs/{songId}:
+    get:
+      operationId: getSong
+      tags: [songs]
+      summary: Get song with full chords and lyrics
+      parameters:
+        - in: path
+          name: songId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+    patch:
+      operationId: updateSong
+      tags: [songs]
+      summary: Update a song
+      parameters:
+        - in: path
+          name: songId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SongUpdate"
+      responses:
+        "200":
+          description: Updated song
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Song"
+    delete:
+      operationId: deleteSong
+      tags: [songs]
+      summary: Delete a song
+      parameters:
+        - in: path
+          name: songId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +888,628 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # ─── Profile ──────────────────────────────────────────────────────────────
+    Profile:
+      type: object
+      required: [id, name, instruments, bio, location, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        bio:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        instruments:
+          type: array
+          items:
+            type: string
+        genres:
+          type: array
+          items:
+            type: string
+        avatarUrl:
+          type: ["string", "null"]
+        hourlyRate:
+          type: ["number", "null"]
+        isAvailableForHire:
+          type: boolean
+        createdAt:
+          type: string
+
+    ProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        bio:
+          type: string
+        location:
+          type: string
+        instruments:
+          type: array
+          items:
+            type: string
+        genres:
+          type: array
+          items:
+            type: string
+        avatarUrl:
+          type: string
+        hourlyRate:
+          type: number
+        isAvailableForHire:
+          type: boolean
+
+    DashboardSummary:
+      type: object
+      required: [upcomingGigs, totalBands, totalSongs, recentActivity]
+      properties:
+        upcomingGigs:
+          type: integer
+        totalBands:
+          type: integer
+        totalSongs:
+          type: integer
+        nextGig:
+          oneOf:
+            - $ref: "#/components/schemas/Gig"
+            - type: "null"
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityLog"
+
+    AvailabilitySlot:
+      type: object
+      required: [id, date, startTime, endTime, status]
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        status:
+          type: string
+          enum: [available, busy, tentative]
+        note:
+          type: ["string", "null"]
+
+    AvailabilitySlotInput:
+      type: object
+      required: [date, startTime, endTime, status]
+      properties:
+        date:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        status:
+          type: string
+          enum: [available, busy, tentative]
+        note:
+          type: string
+
+    # ─── Bands ────────────────────────────────────────────────────────────────
+    Band:
+      type: object
+      required: [id, name, genre, memberCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        genre:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        memberCount:
+          type: integer
+        myRole:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    BandInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        genre:
+          type: string
+        description:
+          type: string
+        avatarUrl:
+          type: string
+
+    BandUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        genre:
+          type: string
+        description:
+          type: string
+        avatarUrl:
+          type: string
+
+    BandMember:
+      type: object
+      required: [id, bandId, name, instrument, role, joinedAt]
+      properties:
+        id:
+          type: integer
+        bandId:
+          type: integer
+        name:
+          type: string
+        instrument:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [admin, member]
+        joinedAt:
+          type: string
+
+    BandMemberInput:
+      type: object
+      required: [name, role]
+      properties:
+        name:
+          type: string
+        instrument:
+          type: string
+        role:
+          type: string
+          enum: [admin, member]
+
+    BandEvent:
+      type: object
+      required: [id, bandId, title, startAt, endAt, eventType, createdAt]
+      properties:
+        id:
+          type: integer
+        bandId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        startAt:
+          type: string
+        endAt:
+          type: string
+        eventType:
+          type: string
+          enum: [rehearsal, gig, meeting, other]
+        createdAt:
+          type: string
+
+    BandEventInput:
+      type: object
+      required: [title, startAt, endAt, eventType]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        eventType:
+          type: string
+          enum: [rehearsal, gig, meeting, other]
+
+    BandEventUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        eventType:
+          type: string
+          enum: [rehearsal, gig, meeting, other]
+
+    ActivityLog:
+      type: object
+      required: [id, bandId, action, actorName, entityType, createdAt]
+      properties:
+        id:
+          type: integer
+        bandId:
+          type: integer
+        action:
+          type: string
+        actorName:
+          type: string
+        entityType:
+          type: string
+          enum: [gig, setlist, song, member, event, band]
+        entityId:
+          type: ["integer", "null"]
+        entityName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    # ─── Setlists ─────────────────────────────────────────────────────────────
+    Setlist:
+      type: object
+      required: [id, bandId, name, songCount, createdAt]
+      properties:
+        id:
+          type: integer
+        bandId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        songCount:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    SetlistDetail:
+      type: object
+      required: [id, bandId, name, songs, createdAt]
+      properties:
+        id:
+          type: integer
+        bandId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        songs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetlistSong"
+        createdAt:
+          type: string
+
+    SetlistInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+
+    SetlistUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+
+    SetlistSong:
+      type: object
+      required: [id, setlistId, songId, position, title, artist]
+      properties:
+        id:
+          type: integer
+        setlistId:
+          type: integer
+        songId:
+          type: integer
+        position:
+          type: integer
+        title:
+          type: string
+        artist:
+          type: ["string", "null"]
+        key:
+          type: ["string", "null"]
+        durationSecs:
+          type: ["integer", "null"]
+
+    SetlistSongInput:
+      type: object
+      required: [songId, position]
+      properties:
+        songId:
+          type: integer
+        position:
+          type: integer
+
+    # ─── System Gigs ──────────────────────────────────────────────────────────
+    Gig:
+      type: object
+      required: [id, title, gigType, venue, city, startAt, endAt, status, payAmount, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        gigType:
+          type: string
+        venue:
+          type: string
+        city:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        status:
+          type: string
+          enum: [open, applied, confirmed, completed, cancelled]
+        payAmount:
+          type: number
+        currency:
+          type: string
+        instrumentsNeeded:
+          type: array
+          items:
+            type: string
+        escrowHeld:
+          type: boolean
+        applicationCount:
+          type: integer
+        createdAt:
+          type: string
+
+    GigInput:
+      type: object
+      required: [title, gigType, venue, city, startAt, endAt, payAmount]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        gigType:
+          type: string
+        venue:
+          type: string
+        city:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        payAmount:
+          type: number
+        currency:
+          type: string
+        instrumentsNeeded:
+          type: array
+          items:
+            type: string
+        escrowHeld:
+          type: boolean
+
+    GigUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        gigType:
+          type: string
+        venue:
+          type: string
+        city:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        payAmount:
+          type: number
+        status:
+          type: string
+          enum: [open, applied, confirmed, completed, cancelled]
+        instrumentsNeeded:
+          type: array
+          items:
+            type: string
+
+    GigApplication:
+      type: object
+      required: [id, gigId, applicantName, message, appliedAt]
+      properties:
+        id:
+          type: integer
+        gigId:
+          type: integer
+        applicantName:
+          type: string
+        message:
+          type: ["string", "null"]
+        appliedAt:
+          type: string
+
+    GigApplicationInput:
+      type: object
+      required: [applicantName]
+      properties:
+        applicantName:
+          type: string
+        message:
+          type: string
+
+    # ─── Private Calendar ─────────────────────────────────────────────────────
+    PrivateEvent:
+      type: object
+      required: [id, title, startAt, endAt, visibility, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        note:
+          type: ["string", "null"]
+        startAt:
+          type: string
+        endAt:
+          type: string
+        visibility:
+          type: string
+          enum: [busy, available]
+          description: How this block appears to others
+        createdAt:
+          type: string
+
+    PrivateEventInput:
+      type: object
+      required: [title, startAt, endAt, visibility]
+      properties:
+        title:
+          type: string
+        note:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        visibility:
+          type: string
+          enum: [busy, available]
+
+    PrivateEventUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        note:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        visibility:
+          type: string
+          enum: [busy, available]
+
+    CalendarEventItem:
+      type: object
+      required: [id, title, startAt, endAt, calendarType, color]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        startAt:
+          type: string
+        endAt:
+          type: string
+        calendarType:
+          type: string
+          enum: [gig, band, private]
+        color:
+          type: string
+        location:
+          type: ["string", "null"]
+        bandName:
+          type: ["string", "null"]
+        status:
+          type: ["string", "null"]
+
+    # ─── Songs ────────────────────────────────────────────────────────────────
+    Song:
+      type: object
+      required: [id, title, artist, key, content, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        artist:
+          type: ["string", "null"]
+        key:
+          type: ["string", "null"]
+        tempo:
+          type: ["integer", "null"]
+        timeSignature:
+          type: ["string", "null"]
+        tags:
+          type: array
+          items:
+            type: string
+        content:
+          type: string
+          description: "Chord+lyric content using inline chord notation: 'Aku [Am] jatuh cinta [F]'"
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    SongInput:
+      type: object
+      required: [title, content]
+      properties:
+        title:
+          type: string
+        artist:
+          type: string
+        key:
+          type: string
+        tempo:
+          type: integer
+        timeSignature:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        content:
+          type: string
+          description: "Chord+lyric content using inline chord notation"
+        notes:
+          type: string
+
+    SongUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        artist:
+          type: string
+        key:
+          type: string
+        tempo:
+          type: integer
+        timeSignature:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        content:
+          type: string
+        notes:
+          type: string

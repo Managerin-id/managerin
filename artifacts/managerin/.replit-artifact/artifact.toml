@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Managerin"
+version = "1.0.0"
+id = "artifacts/managerin"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25238
+
+[services.development]
+run = "pnpm --filter @workspace/managerin run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/managerin", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/managerin/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25238"
+BASE_PATH = "/"
