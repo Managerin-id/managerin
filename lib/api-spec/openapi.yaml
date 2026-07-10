@@ -24,6 +24,8 @@ tags:
     description: Band setlists
   - name: activity
     description: Band activity log
+   - name: auth
+     description: Authentication (register, login, session)
 
 paths:
   /healthz:
@@ -880,6 +882,73 @@ paths:
       responses:
         "204":
           description: Deleted
+ 
+# ─── Auth ───────────────────────────────────────────────────────────────────
+/auth/register:
+  post:
+    operationId: registerUser
+    tags: [auth]
+    summary: Register a new user account
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RegisterBody"
+    responses:
+      "201":
+        description: Registered user
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthUser"
+      "409":
+        description: Email already registered
+
+/auth/login:
+  post:
+    operationId: loginUser
+    tags: [auth]
+    summary: Log in with email and password
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/LoginBody"
+    responses:
+      "200":
+        description: Logged in user
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthUser"
+      "401":
+        description: Invalid credentials
+
+/auth/logout:
+  post:
+    operationId: logoutUser
+    tags: [auth]
+    summary: Log out current session
+    responses:
+      "204":
+        description: Logged out
+
+/auth/me:
+  get:
+    operationId: getCurrentUser
+    tags: [auth]
+    summary: Get the currently authenticated user
+    responses:
+      "200":
+        description: Current user
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthUser"
+      "401":
+        description: Not authenticated
 
 components:
   schemas:
@@ -1513,3 +1582,31 @@ components:
           type: string
         notes:
           type: string
+
+AuthUser:
+  type: object
+  required: [id, email]
+  properties:
+    id:
+      type: integer
+    email:
+      type: string
+RegisterBody:
+  type: object
+  required: [email, password]
+  properties:
+    email:
+      type: string
+      format: email
+    password:
+      type: string
+      minLength: 8
+LoginBody:
+  type: object
+  required: [email, password]
+  properties:
+    email:
+      type: string
+      format: email
+    password:
+      type: string

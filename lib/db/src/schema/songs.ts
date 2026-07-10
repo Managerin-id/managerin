@@ -1,9 +1,13 @@
 import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { usersTable } from "./users";
+import { songCatalogEntriesTable } from "./song_catalog";
 
 export const songsTable = pgTable("songs", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  catalogId: integer("catalog_id").references(() => songCatalogEntriesTable.id),
   title: text("title").notNull(),
   artist: text("artist"),
   key: text("key"),

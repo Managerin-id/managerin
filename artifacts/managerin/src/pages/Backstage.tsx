@@ -1,211 +1,258 @@
-import { useParams } from "wouter";
-import { 
-  useGetBand, getGetBandQueryKey,
-  useGetBandMembers, getGetBandMembersQueryKey,
-  useGetBandEvents, getGetBandEventsQueryKey,
-  useGetSetlists, getGetSetlistsQueryKey,
-  useGetBandActivity, getGetBandActivityQueryKey
-} from "@workspace/api-client-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { CalendarIcon, Mic2, FileText, Activity, MapPin, Clock } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { Skeleton } from "@/components/ui/skeleton";
+import React, { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import { X, Plus, Trash2, ChevronUp, ChevronDown, PlayCircle, ListMusic, Search } from "lucide-react";
+
+// Sama persis dengan tipe data di Library / StageMode / SongEditor
+interface SongBlock { type: "chord" | "lyric" | "section"; content: string; }
+interface Song { id: string; title: string; artist: string; key: string; bpm: number; notes: string; lyricsBlocks: SongBlock[]; }
+interface Setlist { id: string; name: string; songIds: string[]; createdAt: string; }
+
+const LIBRARY_KEY = "band_songs_library";
+const SETLISTS_KEY = "band_setlists";
+const ACTIVE_SETLIST_KEY = "active_setlist_id";
 
 export default function Backstage() {
-  const params = useParams();
-  const bandId = parseInt(params.bandId || "0", 10);
+  const [, navigate] = useLocation();
 
-  const { data: band, isLoading: bandLoading } = useGetBand(bandId, {
-    query: { enabled: !!bandId, queryKey: getGetBandQueryKey(bandId) }
-  });
+  const [library, setLibrary] = useState<Song[]>([]);
+  const [setlists, setSetlists] = useState<Setlist[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data: members, isLoading: membersLoading } = useGetBandMembers(bandId, {
-    query: { enabled: !!bandId, queryKey: getGetBandMembersQueryKey(bandId) }
-  });
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
 
-  const { data: events, isLoading: eventsLoading } = useGetBandEvents(bandId, {
-    query: { enabled: !!bandId, queryKey: getGetBandEventsQueryKey(bandId) }
-  });
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState("");
 
-  const { data: setlists, isLoading: setlistsLoading } = useGetSetlists(bandId, {
-    query: { enabled: !!bandId, queryKey: getGetSetlistsQueryKey(bandId) }
-  });
+  useEffect(() => {
+    const rawLib = localStorage.getItem(LIBRARY_KEY) || "[]";
+    setLibrary(JSON.parse(rawLib));
+    const rawSetlists = localStorage.getItem(SETLISTS_KEY) || "[]";
+    setSetlists(JSON.parse(rawSetlists));
+  }, []);
 
-  const { data: activities, isLoading: activityLoading } = useGetBandActivity(bandId, {
-    query: { enabled: !!bandId, queryKey: getGetBandActivityQueryKey(bandId) }
-  });
+  const persistSetlists = (updated: Setlist[]) => {
+    setSetlists(updated);
+    localStorage.setItem(SETLISTS_KEY, JSON.stringify(updated));
+  };
 
-  const isLoading = bandLoading || membersLoading || eventsLoading || setlistsLoading || activityLoading;
+  const createSetlist = () => {
+    if (!newName.trim()) return;
+    const setlist: Setlist = {
+      id: crypto.randomUUID(),
+      name: newName.trim(),
+      songIds: [],
+      createdAt: new Date().toISOString(),
+    };
+    persistSetlists([...setlists, setlist]);
+    setNewName("");
+    setIsCreateOpen(false);
+    setSelectedId(setlist.id);
+  };
 
-  if (isLoading) {
+  const deleteSetlist = (id: string) => {
+    if (!confirm("Hapus setlist ini?")) return;
+    persistSetlists(setlists.filter(s => s.id !== id));
+    if (selectedId === id) setSelectedId(null);
+  };
+
+  const addSongToSetlist = (setlistId: string, songId: string) => {
+    persistSetlists(setlists.map(s =>
+      s.id === setlistId && !s.songIds.includes(songId)
+        ? { ...s, songIds: [...s.songIds, songId] }
+        : s
+    ));
+  };
+
+  const removeSongFromSetlist = (setlistId: string, songId: string) => {
+    persistSetlists(setlists.map(s =>
+      s.id === setlistId ? { ...s, songIds: s.songIds.filter(id => id !== songId) } : s
+    ));
+  };
+
+  const moveSong = (setlistId: string, index: number, direction: -1 | 1) => {
+    persistSetlists(setlists.map(s => {
+      if (s.id !== setlistId) return s;
+      const target = index + direction;
+      if (target < 0 || target >= s.songIds.length) return s;
+      const ids = [...s.songIds];
+      [ids[index], ids[target]] = [ids[target], ids[index]];
+      return { ...s, songIds: ids };
+    }));
+  };
+
+  const startPerformance = (setlistId: string) => {
+    localStorage.setItem(ACTIVE_SETLIST_KEY, setlistId);
+    navigate(`/stage?setlistId=${setlistId}`);
+  };
+
+  const selected = setlists.find(s => s.id === selectedId) || null;
+  const selectedSongs = selected
+    ? selected.songIds.map(id => library.find(s => s.id === id)).filter((s): s is Song => Boolean(s))
+    : [];
+
+  const pickableLibrary = library.filter(s =>
+    !(selected?.songIds.includes(s.id)) &&
+    (s.title.toLowerCase().includes(pickerSearch.toLowerCase()) || s.artist.toLowerCase().includes(pickerSearch.toLowerCase()))
+  );
+
+  // ── DETAIL VIEW: susun lagu di dalam 1 setlist ──────────────────────────
+  if (selected) {
     return (
-      <div className="p-4 md:p-8 space-y-6">
-        <Skeleton className="h-32 w-full rounded-xl" />
-        <Skeleton className="h-10 w-full max-w-md rounded-lg" />
-        <Skeleton className="h-64 w-full rounded-xl" />
+      <div className="fixed inset-0 bg-[#0d0d0f] text-white flex flex-col">
+        <div className="px-5 pt-7 pb-4 border-b border-white/10 flex items-center gap-3">
+          <button onClick={() => setSelectedId(null)} className="bg-white/10 p-2 rounded-lg"><X size={18}/></button>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-bold text-lg truncate">{selected.name}</h1>
+            <p className="text-xs text-gray-400">{selectedSongs.length} lagu</p>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-2 pb-28">
+          {selectedSongs.length === 0 && (
+            <div className="text-center text-gray-500 text-sm mt-10">
+              Belum ada lagu. Tap "Tambah Lagu" untuk ambil dari Library.
+            </div>
+          )}
+          {selectedSongs.map((song, i) => (
+            <div key={song.id} className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3 flex items-center gap-3">
+              <span className="text-xs text-gray-500 w-5 shrink-0">{i + 1}</span>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm truncate">{song.title}</p>
+                <p className="text-xs text-gray-400 truncate">{song.artist} • Key: {song.key}</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button onClick={() => moveSong(selected.id, i, -1)} disabled={i === 0} className="p-1 disabled:opacity-20"><ChevronUp size={16}/></button>
+                <button onClick={() => moveSong(selected.id, i, 1)} disabled={i === selectedSongs.length - 1} className="p-1 disabled:opacity-20"><ChevronDown size={16}/></button>
+                <button onClick={() => removeSongFromSetlist(selected.id, song.id)} className="p-1 text-red-400"><Trash2 size={16}/></button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="shrink-0 p-4 border-t border-white/10 bg-[#0d0d0f] flex gap-3">
+          <button
+            onClick={() => setIsPickerOpen(true)}
+            className="flex-1 flex items-center justify-center gap-2 bg-white/10 rounded-xl py-3 text-sm font-semibold"
+          >
+            <Plus size={16}/> Tambah Lagu
+          </button>
+          <button
+            onClick={() => startPerformance(selected.id)}
+            disabled={selectedSongs.length === 0}
+            className="flex-1 flex items-center justify-center gap-2 bg-amber-500 text-black rounded-xl py-3 text-sm font-bold disabled:opacity-30"
+          >
+            <PlayCircle size={16}/> Mulai Manggung
+          </button>
+        </div>
+
+        {isPickerOpen && (
+          <div className="fixed inset-0 bg-black/95 p-6 z-50" onClick={() => setIsPickerOpen(false)}>
+            <div className="bg-[#1a1a1c] p-4 rounded-2xl max-h-[70vh] overflow-y-auto flex flex-col gap-2" onClick={e => e.stopPropagation()}>
+              <h3 className="font-bold mb-1">Pilih dari Library</h3>
+              <div className="relative mb-2">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"/>
+                <input
+                  value={pickerSearch}
+                  onChange={e => setPickerSearch(e.target.value)}
+                  placeholder="Cari judul atau artis..."
+                  className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm"
+                />
+              </div>
+              {pickableLibrary.map(song => (
+                <div
+                  key={song.id}
+                  className="p-3 border-b border-white/5 flex items-center justify-between"
+                  onClick={() => addSongToSetlist(selected.id, song.id)}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{song.title}</p>
+                    <p className="text-xs text-gray-400 truncate">{song.artist}</p>
+                  </div>
+                  <Plus size={16} className="text-amber-500 shrink-0"/>
+                </div>
+              ))}
+              {pickableLibrary.length === 0 && (
+                <p className="text-sm text-gray-500 text-center py-6">
+                  {library.length === 0 ? "Library masih kosong. Tambah lagu dulu di menu Library." : "Semua lagu di Library sudah masuk setlist ini."}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  if (!band) return <div className="p-8 text-center">Band not found</div>;
-
+  // ── LIST VIEW: semua setlist yang pernah dibuat ─────────────────────────
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
-      {/* Header */}
-      <div className="bg-card border-b border-border/50 p-6 md:p-8 pt-12 relative overflow-hidden">
-        <div className="absolute inset-0 bg-secondary/5 opacity-50" />
-        <div className="relative z-10 flex items-end gap-6">
-          <Avatar className="h-20 w-20 md:h-24 md:w-24 rounded-2xl shadow-lg border-2 border-secondary/20 bg-secondary/10 text-secondary">
-            <AvatarFallback className="rounded-2xl text-2xl font-bold bg-transparent">
-              {band.name.substring(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="space-y-1 mb-1">
-            <Badge variant="secondary" className="bg-secondary/20 text-secondary border-none mb-2">
-              Backstage Mode
-            </Badge>
-            <h1 className="text-3xl md:text-4xl font-display font-bold tracking-tight text-foreground">{band.name}</h1>
-            <p className="text-muted-foreground flex items-center gap-2 text-sm">
-              {band.genre || "Mixed Genre"} <span className="w-1 h-1 rounded-full bg-muted-foreground" /> {band.memberCount} Members
-            </p>
-          </div>
+    <div className="fixed inset-0 bg-[#0d0d0f] text-white flex flex-col">
+      <div className="px-5 pt-7 pb-4 border-b border-white/10 flex items-center gap-3">
+        <button onClick={() => navigate("/")} className="bg-white/10 p-2 rounded-lg"><X size={18}/></button>
+        <div>
+          <h1 className="font-bold text-lg">Backstage</h1>
+          <p className="text-xs text-gray-400">Susun setlist sebelum manggung</p>
         </div>
       </div>
 
-      <div className="p-4 md:p-8">
-        <Tabs defaultValue="events" className="space-y-6">
-          <TabsList className="bg-card border border-border/50 p-1 w-full max-w-md grid grid-cols-4 rounded-xl">
-            <TabsTrigger value="events" className="rounded-lg data-[state=active]:bg-secondary/20 data-[state=active]:text-secondary">Events</TabsTrigger>
-            <TabsTrigger value="setlists" className="rounded-lg data-[state=active]:bg-secondary/20 data-[state=active]:text-secondary">Setlists</TabsTrigger>
-            <TabsTrigger value="members" className="rounded-lg data-[state=active]:bg-secondary/20 data-[state=active]:text-secondary">Roster</TabsTrigger>
-            <TabsTrigger value="activity" className="rounded-lg data-[state=active]:bg-secondary/20 data-[state=active]:text-secondary">Log</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="events" className="space-y-4">
-            {events?.length === 0 ? (
-              <div className="text-center p-12 bg-card rounded-xl border border-dashed border-border text-muted-foreground">
-                No upcoming events for {band.name}.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {events?.map(event => (
-                  <Card key={event.id} className="border-border/50 hover:border-secondary/50 transition-colors">
-                    <CardContent className="p-5">
-                      <div className="flex justify-between items-start mb-3">
-                        <Badge variant="outline" className="uppercase text-[10px] tracking-wider font-semibold border-secondary/30 text-secondary">
-                          {event.eventType}
-                        </Badge>
-                        <span className="text-sm font-medium text-foreground bg-muted px-2 py-1 rounded-md">
-                          {format(parseISO(event.startAt), "MMM d")}
-                        </span>
-                      </div>
-                      <h3 className="font-display font-bold text-lg mb-1">{event.title}</h3>
-                      <div className="space-y-2 mt-4 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-secondary/70" />
-                          <span>{format(parseISO(event.startAt), "h:mm a")} - {format(parseISO(event.endAt), "h:mm a")}</span>
-                        </div>
-                        {event.location && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="w-4 h-4 text-secondary/70" />
-                            <span>{event.location}</span>
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="setlists" className="space-y-4">
-            {setlists?.length === 0 ? (
-              <div className="text-center p-12 bg-card rounded-xl border border-dashed border-border text-muted-foreground">
-                No setlists built yet.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {setlists?.map(setlist => (
-                  <Card key={setlist.id} className="border-border/50 group hover:border-primary/50 transition-colors cursor-pointer">
-                    <CardContent className="p-5 flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 group-hover:bg-primary/10 group-hover:border-primary/30 transition-colors">
-                        <FileText className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
-                      </div>
-                      <div>
-                        <h3 className="font-display font-bold text-lg text-foreground group-hover:text-primary transition-colors">{setlist.name}</h3>
-                        <p className="text-sm text-muted-foreground">{setlist.songCount} songs</p>
-                        {setlist.description && <p className="text-xs text-muted-foreground/70 mt-1 line-clamp-1">{setlist.description}</p>}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="members" className="space-y-4">
-            <div className="bg-card border border-border/50 rounded-xl overflow-hidden">
-              <div className="divide-y divide-border">
-                {members?.map(member => (
-                  <div key={member.id} className="p-4 flex items-center justify-between hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <Avatar className="w-10 h-10 border border-border">
-                        <AvatarFallback className="bg-secondary/10 text-secondary font-bold">
-                          {member.name.substring(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium text-foreground">{member.name}</p>
-                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                          <Mic2 className="w-3 h-3" /> {member.instrument || "Musician"}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant={member.role === 'admin' ? 'default' : 'outline'} className={member.role === 'admin' ? 'bg-secondary text-secondary-foreground hover:bg-secondary/80' : ''}>
-                      {member.role}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 pb-28">
+        {setlists.length === 0 && (
+          <div className="text-center text-gray-500 text-sm mt-10">
+            Belum ada setlist. Buat satu untuk mulai menyusun lagu dari Library.
+          </div>
+        )}
+        {setlists.map(s => (
+          <div
+            key={s.id}
+            onClick={() => setSelectedId(s.id)}
+            className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex items-center gap-4 active:bg-white/[0.05] cursor-pointer"
+          >
+            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+              <ListMusic size={18}/>
             </div>
-          </TabsContent>
-
-          <TabsContent value="activity">
-            <Card className="border-border/50">
-              <CardContent className="p-0">
-                <div className="divide-y divide-border">
-                  {activities?.map(activity => (
-                    <div key={activity.id} className="p-4 flex items-start gap-4">
-                      <div className="mt-0.5 w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                        <Activity className="w-4 h-4 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm">
-                          <span className="font-semibold text-foreground">{activity.actorName}</span>{' '}
-                          <span className="text-muted-foreground">{activity.action}</span>{' '}
-                          {activity.entityName && <span className="font-medium text-foreground">{activity.entityName}</span>}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {format(parseISO(activity.createdAt), "MMM d, h:mm a")}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  {activities?.length === 0 && (
-                    <div className="p-6 text-center text-muted-foreground text-sm">
-                      No activity recorded.
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-sm truncate">{s.name}</h3>
+              <p className="text-xs text-gray-400">{s.songIds.length} lagu</p>
+            </div>
+            <button onClick={(e) => { e.stopPropagation(); deleteSetlist(s.id); }} className="text-red-400 shrink-0 p-1">
+              <Trash2 size={16}/>
+            </button>
+          </div>
+        ))}
       </div>
+
+      <div className="shrink-0 p-4 border-t border-white/10 bg-[#0d0d0f]">
+        <button
+          onClick={() => setIsCreateOpen(true)}
+          className="w-full flex items-center justify-center gap-2 bg-amber-500 text-black rounded-xl py-3 text-sm font-bold"
+        >
+          <Plus size={16}/> Buat Setlist Baru
+        </button>
+      </div>
+
+      {isCreateOpen && (
+        <div className="fixed inset-0 bg-black/95 p-6 z-50 flex items-end" onClick={() => setIsCreateOpen(false)}>
+          <div className="bg-[#1a1a1c] p-5 rounded-2xl w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold mb-3">Nama Setlist</h3>
+            <input
+              autoFocus
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              placeholder="Contoh: Wedding Sabtu Malam"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm mb-4"
+              onKeyDown={e => e.key === "Enter" && createSetlist()}
+            />
+            <button onClick={createSetlist} className="w-full bg-amber-500 text-black rounded-xl py-3 text-sm font-bold">
+              Buat
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+// Catatan untuk Fase Realtime nanti:
+// Ganti localStorage di file ini dengan panggilan ke api-server + WebSocket
+// begitu tabel `live_sessions` & `chat_messages` sudah tersedia, supaya semua
+// personil band melihat setlist yang sama secara live, bukan cuma di device sendiri.

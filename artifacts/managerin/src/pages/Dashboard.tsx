@@ -1,193 +1,182 @@
-import { useRef, useState, useMemo } from "react";
-import { Link } from "wouter";
-import { format } from "date-fns";
-import {
-  CalendarIcon, Clock, MapPin, Mic2, FolderOpen,
-  ChevronRight, Users, MessageSquare, ClipboardList,
-  Wallet, BookOpen,
-} from "lucide-react";
-import { useGetDashboard, getGetDashboardQueryKey, useGetBands, getGetBandsQueryKey } from "@workspace/api-client-react";
+import React, { useState } from "react";
+import { useLocation } from "wouter";
+import { Mic, Folder, ChevronRight, Users, Music, DollarSign, Calendar } from "lucide-react";
 
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good Morning 🌅";
-  if (h < 17) return "Good Afternoon ☀️";
-  return "Good Evening 🤘";
-}
+export default function Dashboard(): React.JSX.Element {
+  const [, navigate] = useLocation();
+  const [activeSummary, setActiveSummary] = useState(0);
 
-const SLIDES = [
-  {
-    Icon: Users,
-    category: "MY BAND",
-    stat: "4 Active Members",
-    description: "Manage members and their stage roles.",
-    href: "/backstage/1",
-  },
-  {
-    Icon: MessageSquare,
-    category: "DISCUSSION",
-    stat: "5 Unread Messages",
-    description: "Coordinate everything before the show.",
-    href: "/activity",
-  },
-  {
-    Icon: ClipboardList,
-    category: "CHECKLIST",
-    stat: "4 of 6 Completed",
-    description: "Prepare everything before stage.",
-    href: "/activity",
-  },
-  {
-    Icon: Wallet,
-    category: "INCOME",
-    stat: "Rp2.500.000",
-    description: "Performance income this month.",
-    href: "/activity",
-  },
-  {
-    Icon: BookOpen,
-    category: "LIBRARY",
-    stat: "148 Songs Available",
-    description: "Manage all songs used by your band.",
-    href: "/songs",
-  },
-];
+  // Data untuk Summary Carousel di bagian bawah
+  const summaries = [
+    {
+      id: 1,
+      category: "MY BAND",
+      title: "4 Active Members",
+      desc: "Manage members and their stage roles.",
+      icon: <Users className="w-6 h-6 text-amber-400" />
+    },
+    {
+      id: 2,
+      category: "REHEARSAL",
+      title: "5 Songs Unlocked",
+      desc: "Coordinate and review setlist progress.",
+      icon: <Music className="w-6 h-6 text-amber-400" />
+    },
+    {
+      id: 3,
+      category: "FINANCE",
+      title: "Split Bill Done",
+      desc: "Track active gigs budget and payouts.",
+      icon: <DollarSign className="w-6 h-6 text-amber-400" />
+    },
+    {
+      id: 4,
+      category: "SCHEDULE",
+      title: "3 Upcoming Gigs",
+      desc: "Check available calendar events.",
+      icon: <Calendar className="w-6 h-6 text-amber-400" />
+    }
+  ];
 
-export default function Dashboard() {
-  const { data: dashboard } = useGetDashboard({
-    query: { queryKey: getGetDashboardQueryKey() },
-  });
-  const { data: bands } = useGetBands({
-    query: { queryKey: getGetBandsQueryKey() },
-  });
-
-  const greeting = useMemo(() => getGreeting(), []);
-  const dateLabel = useMemo(() => format(new Date(), "EEEE, d MMMM yyyy"), []);
-  const nextGig = dashboard?.nextGig ?? null;
-  const firstBandId = bands?.[0]?.id ?? 1;
-
-  const [activeSlide, setActiveSlide] = useState(0);
-  const carouselRef = useRef<HTMLDivElement>(null);
-
-  const handleScroll = () => {
-    const el = carouselRef.current;
-    if (!el) return;
-    const itemW = el.scrollWidth / SLIDES.length;
-    const idx = Math.round(el.scrollLeft / itemW);
-    setActiveSlide(Math.max(0, Math.min(idx, SLIDES.length - 1)));
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const scrollLeft = e.currentTarget.scrollLeft;
+    const width = e.currentTarget.clientWidth;
+    const index = Math.round(scrollLeft / (width * 0.85));
+    setActiveSummary(Math.min(index, summaries.length - 1));
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-4rem)] overflow-hidden px-4 pt-5 pb-3 gap-3">
+    <div className="flex-1 bg-[#0d0d0f] text-white flex flex-col overflow-hidden select-none">
 
-      {/* ── HEADER ─────────────────────────────────────────── */}
-      <header className="flex-none">
-        <p className="text-xs font-medium text-muted-foreground">{greeting}</p>
-        <h1 className="text-[2rem] font-display font-bold text-foreground leading-tight tracking-tight">Agung</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">{dateLabel}</p>
-      </header>
-
-      {/* ── CARD 1: TODAY'S GIG ─────────────────────────────── */}
-      <div className="flex-none bg-card border border-border/60 rounded-2xl px-4 pt-3 pb-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] font-bold tracking-[0.15em] text-muted-foreground/70">TODAY</span>
-          <span className="text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
-            CONFIRMED
+      {/* ── 1. HEADER AREA ────────────────────────────────────────────────── */}
+      <div className="w-full px-5 pt-7 pb-3 flex items-center justify-between border-b border-white/[0.02]">
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm text-gray-400 font-medium">Good Evening</span>
+          <span className="text-sm text-white font-semibold flex items-center gap-1">
+            <span>🤘</span> Agung
           </span>
         </div>
-        <h2 className="text-xl font-display font-bold text-foreground leading-snug mb-2.5">
-          {nextGig?.venue ?? "Arcilla Coffee"}
-        </h2>
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <CalendarIcon className="w-3.5 h-3.5 text-primary" />
-            {nextGig ? format(new Date(nextGig.startAt), "d MMM") : "—"}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-primary" />
-            {nextGig ? format(new Date(nextGig.startAt), "HH:mm") : "19:30"}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-primary" />
-            {nextGig?.city?.split(",")[0] ?? "Soreang"}
-          </span>
-        </div>
-        <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between">
-          <Link href="/gigs">
-            <span className="text-xs font-semibold text-primary cursor-pointer">Open Gig Workspace</span>
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-primary" />
-        </div>
+        <span className="text-[11px] font-medium text-gray-500 font-mono">
+          Wednesday, 8 July 2026
+        </span>
       </div>
 
-      {/* ── CARD 2: STAGE MODE ──────────────────────────────── */}
-      <Link href="/gigs">
-        <div className="flex-none bg-[#241a09] border border-amber-900/40 rounded-2xl px-4 py-3 flex items-center gap-3.5 cursor-pointer active:opacity-80 transition-opacity">
-          <div className="w-10 h-10 rounded-full bg-amber-950/80 border border-amber-800/40 flex items-center justify-center shrink-0">
-            <Mic2 className="w-5 h-5 text-amber-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold tracking-[0.15em] text-amber-700/90 mb-0.5">PERFORMANCE</p>
-            <p className="text-sm font-display font-bold text-foreground">Stage Mode</p>
-            <p className="text-xs text-muted-foreground">Open your live performance workspace</p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-amber-700/60 shrink-0" />
-        </div>
-      </Link>
+      {/* ── CONTAINER SCROLL UTAMA ────────────────────────────────────────────────── */}
+      <div className="flex-1 overflow-y-auto overscroll-contain pt-4 pb-24 flex flex-col gap-4">
 
-      {/* ── CARD 3: BACKSTAGE ───────────────────────────────── */}
-      <Link href={`/backstage/${firstBandId}`}>
-        <div className="flex-none bg-card border border-border/60 rounded-2xl px-4 py-3 flex items-center gap-3.5 cursor-pointer active:opacity-80 transition-opacity">
-          <div className="w-10 h-10 rounded-full bg-muted/60 border border-border/40 flex items-center justify-center shrink-0">
-            <FolderOpen className="w-5 h-5 text-muted-foreground" />
+        {/* ── 2. CARD: TODAY GIGS ──────────────────────────────────────────────────── */}
+        <div className="mx-5 rounded-2xl bg-white/[0.03] border border-white/[0.06] p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+              TODAY
+            </span>
+            <span className="text-[9px] font-bold tracking-wider text-[#10b981] bg-[#10b981]/10 border border-[#10b981]/20 px-2.5 py-0.5 rounded-md uppercase">
+              CONFIRMED
+            </span>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold tracking-[0.15em] text-muted-foreground/60 mb-0.5">MANAGEMENT</p>
-            <p className="text-sm font-display font-bold text-foreground">Backstage</p>
-            <p className="text-xs text-muted-foreground">Manage band, venue and documents</p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-muted-foreground/40 shrink-0" />
-        </div>
-      </Link>
 
-      {/* ── CAROUSEL ────────────────────────────────────────── */}
-      <div className="flex-1 min-h-0 flex flex-col gap-2">
-        {/* Scrollable track */}
-        <div
-          ref={carouselRef}
-          onScroll={handleScroll}
-          className="carousel-track flex-1 min-h-0 flex overflow-x-auto snap-x snap-mandatory gap-3 px-[11%]"
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-bold text-xl text-white tracking-tight">
+              The Grand Ballroom
+            </h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+              <span className="flex items-center gap-1">📅 10 Jul</span>
+              <span className="flex items-center gap-1">🕒 21:08</span>
+              <span className="flex items-center gap-1">📍 Santa Monica</span>
+            </div>
+          </div>
+
+          <button className="w-full border-t border-white/5 pt-3 mt-1 flex items-center justify-between text-left group">
+            <span className="text-xs font-semibold text-amber-400 group-active:text-amber-300">
+              Open Gig Workspace
+            </span>
+            <ChevronRight className="w-4 h-4 text-amber-400 group-active:text-amber-300" />
+          </button>
+        </div>
+
+        {/* ── 3. CARD: STAGE MODE ──────────────────────────────────────────────────── */}
+        <div 
+          onClick={() => navigate("/stage")}
+          className="mx-5 rounded-2xl bg-gradient-to-r from-amber-500/[0.03] to-transparent border border-amber-500/[0.08] p-4 flex items-center gap-4 active:bg-white/[0.05] transition-all cursor-pointer"
         >
-          {SLIDES.map((slide, i) => {
-            const { Icon, category, stat, description, href } = slide;
-            return (
-              <Link key={i} href={href} className="snap-center flex-none w-[78%] h-full">
-                <div className="h-full bg-card border border-border/60 rounded-2xl flex flex-col items-center justify-center gap-1.5 px-5 py-4 cursor-pointer active:opacity-80 transition-opacity">
-                  <div className="w-11 h-11 rounded-full bg-amber-950/80 border border-amber-800/30 flex items-center justify-center mb-1">
-                    <Icon className="w-5 h-5 text-amber-400" />
-                  </div>
-                  <p className="text-[10px] font-bold tracking-[0.15em] text-amber-500">{category}</p>
-                  <p className="text-lg font-display font-bold text-foreground text-center leading-tight">{stat}</p>
-                  <p className="text-xs text-muted-foreground text-center leading-relaxed">{description}</p>
-                </div>
-              </Link>
-            );
-          })}
+          <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+            <Mic className="w-5 h-5 stroke-[2]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-[9px] font-bold tracking-widest text-amber-500 uppercase block mb-0.5">
+              PERFORMANCE
+            </span>
+            <h3 className="text-base font-bold text-white leading-tight mb-0.5">
+              Stage Mode
+            </h3>
+            <p className="text-xs text-gray-400 truncate">
+              Open your live performance workspace
+            </p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" />
         </div>
 
-        {/* Dot indicators */}
-        <div className="flex-none flex items-center justify-center gap-1.5 h-4">
-          {SLIDES.map((_, i) => (
-            <div
-              key={i}
-              className={`rounded-full transition-all duration-300 ${
-                i === activeSlide
-                  ? "w-4 h-1.5 bg-amber-400"
-                  : "w-1.5 h-1.5 bg-muted-foreground/25"
-              }`}
-            />
-          ))}
+        {/* ── 4. CARD: BACKSTAGE MANAGEMENT ────────────────────────────────────────── */}
+        <div 
+          onClick={() => navigate("/backstage")}
+          className="mx-5 rounded-2xl bg-white/[0.02] border border-white/[0.05] p-4 flex items-center gap-4 active:bg-white/[0.05] transition-all cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 shrink-0">
+            <Folder className="w-5 h-5 stroke-[2]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-[9px] font-bold tracking-widest text-gray-400 uppercase block mb-0.5">
+              MANAGEMENT
+            </span>
+            <h3 className="text-base font-bold text-white leading-tight mb-0.5">
+              Backstage
+            </h3>
+            <p className="text-xs text-gray-400 truncate">
+              Manage band, venue and documents
+            </p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" />
         </div>
+
+        {/* ── 5. SUMMARY CAROUSEL ──────────────────────────────────────────────────── */}
+        <div className="flex flex-col gap-3 mt-2">
+          <div 
+            onScroll={handleScroll}
+            className="w-full flex items-center gap-5 overflow-x-auto no-scrollbar px-10 py-2 scroll-smooth snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+          >
+            {summaries.map((item) => (
+              <div 
+                key={item.id}
+                className="w-[85%] shrink-0 snap-center flex flex-col items-center text-center p-2"
+              >
+                <div className="mb-2">
+                  {item.icon}
+                </div>
+                <span className="text-[9px] font-bold tracking-[0.15em] text-amber-500 uppercase mb-1">
+                  {item.category}
+                </span>
+                <h4 className="text-base font-bold text-white tracking-tight mb-1">
+                  {item.title}
+                </h4>
+                <p className="text-xs text-gray-400 max-w-[220px] leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Indicator Dots */}
+          <div className="flex items-center justify-center gap-1.5 mt-1">
+            {summaries.map((_, idx) => (
+              <div 
+                key={idx} 
+                className={`h-1.5 rounded-full transition-all duration-300 ${idx === activeSummary ? 'w-4 bg-amber-400' : 'w-1.5 bg-white/15'}`} 
+              />
+            ))}
+          </div>
+        </div>
+
       </div>
 
     </div>

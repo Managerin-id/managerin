@@ -1,62 +1,59 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from '@/components/ui/toaster';
-import { TooltipProvider } from '@/components/ui/tooltip';
-import NotFound from '@/pages/not-found';
-import { Route, Switch, Router as WouterRouter } from 'wouter';
-import { AppLayout } from '@/components/layout/AppLayout';
+import React from "react";
+import { Route, Switch, Redirect } from "wouter";
 
-import Dashboard from '@/pages/Dashboard';
-import Backstage from '@/pages/Backstage';
-import Calendar from '@/pages/Calendar';
-import Gigs from '@/pages/Gigs';
-import PostGig from '@/pages/PostGig';
-import Songs from '@/pages/Songs';
-import SongViewer from '@/pages/SongViewer';
-import ActivityPage from '@/pages/Activity';
-import ProfilePage from '@/pages/Profile';
+import { useAuth } from "./contexts/AuthContext";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+import Splash from "./pages/Splash";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Wizard from "./pages/Wizard";
 
-function Router() {
-  return (
-    <AppLayout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/backstage/:bandId" component={Backstage} />
-        <Route path="/calendar" component={Calendar} />
-        <Route path="/gigs" component={Gigs} />
-        <Route path="/gigs/new" component={PostGig} />
-        <Route path="/songs" component={Songs} />
-        <Route path="/songs/:songId" component={SongViewer} />
-        <Route path="/activity" component={ActivityPage} />
-        <Route path="/profile" component={ProfilePage} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppLayout>
-  );
+import MainLayout from "./pages/MainLayout";
+import StageMode from "./pages/StageMode";
+import Backstage from "./pages/Backstage";
+import SongEditor from "./pages/SongEditor";
+
+function ProtectedApp() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <Splash />;
+  }
+
+  if (!user) {
+    return <Redirect to="/login" />;
+  }
+
+  return <MainLayout />;
 }
 
-function App() {
+export default function App(): React.JSX.Element {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        {/* Force dark mode */}
-        <div className="dark h-full w-full">
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </div>
-      </TooltipProvider>
-    </QueryClientProvider>
+    <Switch>
+
+      {/* Auth */}
+      <Route path="/splash" component={Splash} />
+      <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
+      <Route path="/wizard" component={Wizard} />
+
+      {/* Protected */}
+      <Route path="/" component={ProtectedApp} />
+      <Route path="/library" component={ProtectedApp} />
+      <Route path="/settings" component={ProtectedApp} />
+
+      {/* Stage */}
+      <Route path="/backstage" component={Backstage} />
+      <Route path="/stage" component={StageMode} />
+
+      {/* Song */}
+      <Route path="/add-song" component={SongEditor} />
+      <Route path="/edit-song/:id" component={SongEditor} />
+
+      <Route>
+        <Redirect to="/splash" />
+      </Route>
+
+    </Switch>
   );
 }
-
-export default App;

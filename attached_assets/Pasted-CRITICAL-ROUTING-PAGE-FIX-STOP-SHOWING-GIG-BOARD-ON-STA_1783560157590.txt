@@ -1,0 +1,30 @@
+CRITICAL ROUTING & PAGE FIX: STOP SHOWING GIG BOARD ON STAGE MODE!
+
+You made a severe logic error. When clicking the "Stage Mode" card/button from the home screen, you are incorrectly routing the user to the "Gig Board / Jobs" view. This makes absolutely no sense. 
+
+Wipe out whatever code you mapped from Stage Mode to Jobs, and completely isolate the "Stage Mode" route. It must be a completely separate, dedicated full-screen page.
+
+Please build the Stage Mode page inside this route from scratch using this exact specification:
+
+1. HEADER SECTION (SONG METADATA):
+- At the very top, show the [SONG TITLE] in a large, bold font. Directly underneath, show the [Artist/Singer Name] in a smaller gray font.
+- Below the artist, display the Key/Nada Dasar (e.g., "Key: Am") and the Tempo (e.g., "120 BPM") side-by-side in a clean, high-contrast badge layout.
+
+2. VISUAL DISPLAY FILTERS (TOP CONTROLS):
+- Add a toggle selector/filter bar below the metadata with two options: [Lirik] and [Chord].
+- Logic: User can select one or both. If only "Lirik" is selected, hide chords. If only "Chord" is selected, hide lyrics text. If both are selected, display chords floating precisely above the lyrics using a monospace font arrangement.
+
+3. BAND NOTES SPACE:
+- Below the filters, allocate a dedicated styled box or section for "Band Notes / Catatan Band" (e.g., "Notes: Intro keyboard 2 bars, Agung guitar solo after chorus 2").
+
+4. FULL-SCREEN SWIPE GESTURES FOR NAVIGATION:
+- Implement horizontal swipe gestures to change songs within the active setlist:
+  * Swipe from Right to Left -> Seamlessly load the Next song in the setlist.
+  * Swipe from Left to Right -> Seamlessly load the Previous song in the setlist.
+- Disable any page layout scrolling that causes vertical drift.
+
+5. BOTTOM STAGE CONTROLS (STICKY FOOTER):
+- Bottom-Left Corner: Place a prominent [+] floating action icon. When tapped, it opens a quick modal search to add a sudden requested song directly from the "Library" into the current active stage view.
+- Bottom-Right Corner: Place a window/list icon labeled "SETLIST". When tapped, it opens a side drawer or popup showing the full pre-arranged setlist generated from the Backstage, allowing the user to skip directly to any song.
+
+Fix the routing link immediately and rebuild this page properly.
